@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 5: Google Meet integration tested (backend + frontend). With no real Google account, a connected calendar was simulated with a fake credentials doc for testhost, and the Google API was mocked in in-process tests. Every requested item passed. Full regression: 65/65 passed, including the new tests/test_google_meet.py (10 tests). One out-of-date assertion in test_new_features.py (it expected Google to be unconfigured) was updated to match the env, which now has Google configured.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "gcal_sync (round_robin / team events)", "issue": "A Meet link only gets created if one of the booking's host_ids has Google connected. For round-robin, if the assigned host has no Google connection, the booking quietly gets no Meet link. The event-type PATCH gate only checks the user making the edit."},
+      {"endpoint": "gcal_sync collective", "issue": "If Google returns an event without a meet_url yet (conference still pending), meet_url stays None. The next host then gets meet=True and a second Meet conference is created."},
+      {"endpoint": "Disconnect Google Calendar", "issue": "Event types that already use google_meet keep it after a disconnect (the PATCH gate is skipped because the location already exists). New bookings get no link, and hosts are not warned."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "BookingSuccess", "issues": ["When Meet creation fails (e.g. invalid token), the page still says 'Google Meet (link will be shared by email)', but the email has no link. The wording is misleading in that failure case."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_google_meet.py", "/app/test_reports/pytest/pytest_iter5_all.xml", "/app/test_reports/pytest/pytest_iter5_meet.xml"],
+  "action_items": [
+    "Optional: on round-robin/collective events, warn or fall back when no assigned host has Google connected for a google_meet location",
+    "Optional: on BookingSuccess, replace 'link will be shared by email' after the polling window ends without a link",
+    "Optional: show a warning on event types that use google_meet when Google Calendar is disconnected"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1453 lines; it should be split into routers (bookings, event_types, workflows)",
+    "gcal.create_event uses booking uid as conferenceData.requestId. This is fine because each booking creates only one conference, but a retry after a partial failure reuses the same requestId (Google dedupes it, which is acceptable)"
+  ],
+  "updated_files": ["/app/backend/tests/test_google_meet.py (new)", "/app/backend/tests/test_new_features.py (stale 'configured False/503' assertion updated to configured True/200)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary fake Google credential for testhost and a google_meet location on testhost/30min. Both were removed and restored: credentials docs with access_token 'fake' = 0, and testhost event type locations are back to []. The 2 TEST_Meet bookings were cancelled.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_google_meet.py inserts and removes its own fake credential and restores 30min locations. test_gcal_config.py asserts connected=False, so don't leave a fake credential behind. Run with REACT_APP_BACKEND_URL exported and -n 0. Booking rate limit is 30/hour/IP; touch server.py to reset it. The fake-token booking path logs 'Google event create failed ... 401 ... conferenceDataVersion=1' and the booking stays accepted with an empty location.value."
+}

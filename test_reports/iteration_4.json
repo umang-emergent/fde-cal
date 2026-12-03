@@ -1,0 +1,27 @@
+{
+  "summary": "Tested the Google Calendar enabled state. Backend: tests/test_gcal_config.py passed 7/7. /status returns configured=true and connected=false, and its redirect_uri is <preview>/api/integrations/google/callback. /connect returns an accounts.google.com URL with the correct client_id, redirect_uri, access_type=offline, the calendar scope and a signed state. /status without auth returns 401/403. /callback with a missing state, a bad state, a forged signature or error=access_denied redirects to /apps?gcal=error. UI (testhost, ticket sign-in): the Google Calendar card shows an enabled 'Connect' button (gcal-connect-button), and the 'Requires setup' button (app-install-google-calendar) is gone. Opening the bad callback shows the toast 'Could not connect Google Calendar. Please try again.' Clicking Connect goes to accounts.google.com with the right client_id, BUT Google shows 'Error 400: redirect_uri_mismatch'. The callback URL is not registered in the Google Cloud OAuth client. Also, gcal-redirect-hint does not exist in the code, so no callback URL is shown once Google is configured.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Apps.jsx GoogleCalendarAction", "issue": "data-testid=gcal-redirect-hint (expected by the review request) is not in the code. In the configured state only the Connect button shows. The redirect URI hint (gcal-setup-hint) only shows in the not-configured state.", "selector": "[data-testid='gcal-redirect-hint']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Connect Google Calendar", "issue": "Google OAuth returns 'Access blocked: Error 400: redirect_uri_mismatch'. The app sends redirect_uri=https://fde-ops-portal--8i1s1n3w.internal.preview.emergentagent.com/api/integrations/google/callback. This URL must be added to 'Authorized redirect URIs' for client 262236140635-v2hhapttdb133qn5kp0ptda6cjo3vvc7 in Google Cloud Console. This is a config issue on the user's side, not a code bug. The production domain will also need its own entry.", "affected_selectors": ["[data-testid='gcal-connect-button']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_gcal_config.py", "/app/test_reports/pytest/pytest_gcal_iter4.xml"],
+  "action_items": [
+    "Tell the user to add https://fde-ops-portal--8i1s1n3w.internal.preview.emergentagent.com/api/integrations/google/callback (and the production URL) to Authorized redirect URIs in the Google Cloud OAuth client. Google currently returns redirect_uri_mismatch.",
+    "Add a gcal-redirect-hint next to the Connect button in the configured state that shows data.redirect_uri, so users can copy the callback URL"
+  ],
+  "critical_code_review_comments": [
+    "gcal.py _base() builds redirect_uri from the X-Forwarded-Host or Host header. If those headers differ between /connect and /callback (for example, a custom domain), the token exchange will fail. Consider an env var such as PUBLIC_BASE_URL."
+  ],
+  "updated_files": ["/app/backend/tests/test_gcal_config.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "75% (Connect enabled, error toast and redirect to Google work; the redirect hint is missing; Google rejects the redirect_uri)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Google keys are set via secrets as env vars, not in backend/.env. Run test_gcal_config.py with REACT_APP_BACKEND_URL exported and -n 0. Do not complete the Google login."
+}

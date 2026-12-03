@@ -1,0 +1,8 @@
+crons:
+  - name: booking-workflows
+    description: "Sends 24h and 1h booking reminders and post-meeting follow-up emails"
+    cron: "*/15 * * * *"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/workflows"
+    method: POST
+    enabled: true

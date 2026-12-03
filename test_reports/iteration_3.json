@@ -1,0 +1,32 @@
+{
+  "summary": "Focused retest of iteration-2 fixes. Regression: 43/43 passed (test_caldiy_api, test_booking_race, test_new_features). New tests/test_iter3_fixes.py: 5/5 passed. These cover render_custom removing URLs after placeholders are filled, run_workflows rolling back workflow_sent when a send fails (send_email patched in-process) and the real cron then sending once with no duplicate, team public booking hiding hosts[].email and user.email, personal booking still showing the host email, and rescheduling one occurrence keeping recurring_id/index/count. UI (Playwright, testhost): the Recurring tab shows the Edit menu with Reschedule/Cancel, the cancel dialog has cancel-dialog-all-remaining, and cancelling all remaining cancelled all 3 occurrences. Booking Questions: an empty label shows 'Every booking question needs a label'; a dropdown with no options shows 'Add at least one option for \"TEST Pick\"'. Team Hosts (under the Availability tab for team events): turning off the last host shows 'An event needs at least one host' and the switch stays on. All fixes verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/bookings/{uid} series (after reschedule)", "issue": "After one occurrence is rescheduled, the series has 4 entries: the original is still listed as 'cancelled' (rescheduled=True) because it keeps recurring_id. The booking page may show a series of 4 with one cancelled even though the count is 3. Consider leaving out rescheduled=True docs in series_of."},
+      {"endpoint": "run_workflows", "issue": "If the email service fails for good (no credits, integration disabled), the rollback makes every cron run retry the same bookings forever (one log line per booking per run) until the reminder window passes. This is acceptable but has no backoff and no retry cap."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Team EventTypeDetail", "issues": ["Hosts and assignment settings sit under the 'Availability' tab ('Working hours'), which is hard to find. A label like 'Assignment / Hosts' would be clearer for team events."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter3_fixes.py", "/app/backend/tests/test_caldiy_api.py", "/app/backend/tests/test_booking_race.py", "/app/backend/tests/test_new_features.py", "/app/test_reports/pytest/pytest_results_iter3.xml", "/app/test_reports/pytest/pytest_iter3_fixes.xml"],
+  "action_items": [
+    "Optional: leave rescheduled-away originals (rescheduled=True) out of series_of so the series list matches recurring_count",
+    "Optional: add backoff or a retry cap for workflow emails when the email service is paused"
+  ],
+  "critical_code_review_comments": [
+    "render_custom removes URLs before HTML-escaping, which is correct. The regex only matches http(s):// and www., so bare domains like 'evil.example' in an attendee name still pass through as text (mail clients may auto-link them).",
+    "run_workflows claims the step atomically ($addToSet with a $ne guard) and $pulls it if the send fails. This is correct and safe for concurrent runs."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter3_fixes.py"],
+  "success_rate": {"backend": "100% (48/48)", "frontend": "100% (3/3 flows)"},
+  "seed_data_creation": "TEST_ bookings on testhost/15min, testhost/30min and test_t1hostb/15min; all cancelled in teardown or through the UI. A temporary TEST_Team T3 was created and deleted. The testhost 15min booking questions and the Smoke Team host_ids are unchanged (save was blocked by validation, and the hosts tab was not saved).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_iter3_fixes.py imports server.py and emails.py in-process: it copies backend/.env into os.environ and swaps server.db for a fresh motor client inside asyncio.run. Run it with -n 0. For team event types, the Hosts toggles are in et-tab-availability (TeamHostsTab). The Clerk ticket is single-use per browser session. Rate limit is 30 bookings/hour/IP."
+}

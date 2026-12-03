@@ -1,0 +1,146 @@
+{
+  "archetype": "Swiss & High-Contrast (Authority, Clarity, Truth) meets Soft Utility Minimalist Productivity",
+  "theme": "light_with_dark_support",
+  "design_principles": [
+    "Monochrome precision: Pure architectural clarity borrowing Cal.com's clean neutral palette (zinc-900 / white / zinc-100)",
+    "Content & utility first: Uncluttered data presentation with high scanability, 1px crisp borders (border-zinc-200 / dark:border-zinc-800), and tactical spacing",
+    "Tactile interactions: Subtle hover micro-transitions, clean toggle switches, pill tags, and crisp segmented controls",
+    "Anti-AI slop: Strictly no unnecessary 3D fluff or decorative multi-color gradients; visual delight comes from typography tension, spatial rhythm, and responsive layout fidelity"
+  ],
+  "typography": {
+    "font_family_primary": "ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    "font_family_display": "'Cabinet Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "font_family_mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    "scale": {
+      "h1": "text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50",
+      "h2": "text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100",
+      "h3": "text-lg font-semibold tracking-tight text-zinc-800 dark:text-zinc-200",
+      "h4": "text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100",
+      "body": "text-sm text-zinc-600 dark:text-zinc-400 leading-normal",
+      "body_dense": "text-xs text-zinc-500 dark:text-zinc-400",
+      "label": "text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+    }
+  },
+  "colors": {
+    "background": "#ffffff",
+    "foreground": "#09090b",
+    "card": "#ffffff",
+    "card_border": "#e4e4e7",
+    "muted_bg": "#f4f4f5",
+    "muted_foreground": "#71717a",
+    "brand_primary": "#111827",
+    "brand_primary_foreground": "#ffffff",
+    "brand_accent": "#000000",
+    "danger": "#ef4444",
+    "danger_light": "#fef2f2",
+    "success": "#10b981",
+    "success_light": "#ecfdf5",
+    "warning": "#f59e0b",
+    "warning_light": "#fffbeb",
+    "dark_mode": {
+      "background": "#09090b",
+      "foreground": "#fafafa",
+      "card": "#18181b",
+      "card_border": "#27272a",
+      "muted_bg": "#27272a",
+      "muted_foreground": "#a1a1aa"
+    }
+  },
+  "layout_and_grids": {
+    "dashboard_shell": {
+      "type": "sidebar_and_main",
+      "sidebar_width": "w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 flex flex-col justify-between h-screen sticky top-0",
+      "main_container": "flex-1 min-w-0 bg-zinc-50/50 dark:bg-zinc-900/50 min-h-screen overflow-y-auto p-6 md:p-10 max-w-7xl mx-auto w-full",
+      "header_height": "h-16 border-b border-zinc-200 dark:border-zinc-800 px-6 flex items-center justify-between bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40"
+    },
+    "public_booking_page": {
+      "type": "three_column_cal_card",
+      "container": "max-w-4xl mx-auto my-10 bg-white dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12",
+      "col_left_event_info": "md:col-span-4 p-6 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 space-y-4",
+      "col_middle_calendar": "md:col-span-5 p-6 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800",
+      "col_right_timeslots": "md:col-span-3 p-6 flex flex-col h-full max-h-[500px] overflow-y-auto"
+    },
+    "public_profile_page": {
+      "type": "centered_profile_list",
+      "container": "max-w-2xl mx-auto py-16 px-4 space-y-8",
+      "header_avatar_card": "flex flex-col items-center text-center space-y-3",
+      "event_types_list": "space-y-3"
+    }
+  },
+  "visual_enhancers": {
+    "borders": "1px solid #e4e4e7 (zinc-200) for light mode, 1px solid #27272a (zinc-800) for dark mode",
+    "radius": "rounded-lg (8px) for buttons/inputs, rounded-xl (12px) for cards and modals",
+    "shadows": "shadow-sm for interactive items, shadow-md for dialogs, none for dense table widgets",
+    "overlays": "bg-black/40 backdrop-blur-sm for modal backdrops (never pitch black, never completely transparent)",
+    "badges": "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border"
+  },
+  "component_guidelines": {
+    "sidebar_navigation": {
+      "items": [
+        {"name": "Event Types", "path": "/event-types", "icon": "Link2", "test_id": "nav-event-types"},
+        {"name": "Bookings", "path": "/bookings", "icon": "Calendar", "test_id": "nav-bookings"},
+        {"name": "Availability", "path": "/availability", "icon": "Clock", "test_id": "nav-availability"},
+        {"name": "Apps", "path": "/apps", "icon": "Grid", "test_id": "nav-apps"},
+        {"name": "Settings", "path": "/settings", "icon": "Settings", "test_id": "nav-settings"}
+      ],
+      "active_style": "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium",
+      "inactive_style": "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100"
+    },
+    "event_types_card": {
+      "style": "bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 p-5 flex items-center justify-between hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors duration-150",
+      "elements": ["title", "slug url preview", "duration badge", "preview link button", "copy link button", "toggle active/hidden switch", "more menu dropdown"]
+    },
+    "bookings_view": {
+      "tabs": ["Upcoming", "Unconfirmed", "Past", "Cancelled"],
+      "tab_test_ids": ["tab-upcoming", "tab-unconfirmed", "tab-past", "tab-cancelled"],
+      "action_buttons": ["cancel-booking-btn", "reschedule-booking-btn", "confirm-booking-btn", "reject-booking-btn"]
+    },
+    "availability_schedule_editor": {
+      "days_of_week": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      "features": ["toggle day availability", "add extra time range per day (e.g. 09:00-12:00, 13:00-17:00)", "copy schedule to all days", "timezone picker", "date overrides dialog"]
+    },
+    "time_slots_column": {
+      "slot_button": "w-full py-2.5 px-4 mb-2 text-sm font-medium rounded-md border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-center transition-all",
+      "confirm_state": "When a time slot is clicked, expand to show Next / Confirm button or open details step"
+    }
+  },
+  "image_urls": {
+    "default_avatars": [
+      {
+        "description": "Professional clean portrait for host profile",
+        "url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxwb3J0cmFpdCUyMHBlcnNvbnxlbnwwfHx8fDE3OTYzMjIwNjN8MA&ixlib=rb-4.1.0&q=85",
+        "category": "user_avatar"
+      },
+      {
+        "description": "Male portrait for host alternative",
+        "url": "https://images.unsplash.com/photo-1587397845856-e6cf49176c70?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHw0fHxwb3J0cmFpdCUyMHBlcnNvbnxlbnwwfHx8fDE3OTYzMjIwNjN8MA&ixlib=rb-4.1.0&q=85",
+        "category": "user_avatar_secondary"
+      }
+    ],
+    "workspace_backgrounds": [
+      {
+        "description": "Clean desk setup for preview banner",
+        "url": "https://images.unsplash.com/photo-1487017159836-4e23ece2e4cf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxvZmZpY2UlMjB3b3Jrc3BhY2UlMjBkZXNrfGVufDB8fHx8MTc5NjMyMjA2Nnww&ixlib=rb-4.1.0&q=85",
+        "category": "empty_state_or_banner"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Recreate the exact scheduling platform experience of cal.diy / Cal.com using standard React JavaScript (.js / .jsx) files.",
+    "Ensure all key dashboard areas exist: /event-types, /bookings, /availability, /apps, /settings (profile, general, appearance, webhooks).",
+    "Ensure public booking routing works smoothly: /:username (host profile with list of bookable events) and /:username/:slug (3-column public booking calendar flow).",
+    "Public booking card must feature: Event details & host on left, Month calendar in center, interactive available time slots on right, and booking form with Name, Email, Notes.",
+    "Include a booking confirmation screen, cancellation page (/:username/:slug/cancel or modal), and reschedule flow.",
+    "Keep buttons and UI true to Cal.com: Black solid primary buttons ('bg-zinc-900 text-white hover:bg-zinc-800'), subtle light-gray borders, clean inputs, and no heavy gradients.",
+    "Every key interactive element, form input, tab, and CTA button MUST carry meaningful 'data-testid' attributes (e.g. data-testid='event-type-card-30min', data-testid='booking-submit-button', data-testid='tab-upcoming').",
+    "Do not leave dropdowns or dialogs with transparent backgrounds. Ensure popovers have 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-lg'."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Avoid AI slop: do not create arbitrary rainbow gradients or centered, low-contrast SaaS blue layouts.",
+    "Do not apply 'transition: all' globally. Apply transitions to specific properties like color, border-color, and background-color.",
+    "Never center align the root application container (.App { text-align: center; } is prohibited).",
+    "All modals, dropdowns, and date pickers must use Shadcn UI primitives customized with Tailwind classes.",
+    "Use Sonner for toasts (from 'sonner').",
+    "All interactive and key informational elements MUST include a data-testid attribute in kebab-case."
+  ]
+}

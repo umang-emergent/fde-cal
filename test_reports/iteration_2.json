@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the new features (booking questions, recurring events, teams with round robin and collective scheduling, Google Calendar setup state, workflows cron) and re-ran the regression suite. Backend: 43/43 pytest pass, made up of 30 regression tests and 13 new ones in test_new_features.py. Frontend: E2E Playwright runs covered teams create/invite/accept, the team event type Assignment and Hosts tab, the public /team page and booking plus reschedule/cancel, a recurring booking with custom questions (required checkbox blocked by the browser), the success page listing occurrences and answers, attendee single cancel, host cancel-all-remaining dialog, Apps Google Calendar 'Requires setup' with the redirect URI hint, and adding questions (dropdown + required, phone) and workflow edits in EventTypeDetail with persistence. All requested flows work. Only minor issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "run_workflows (POST /api/cron/workflows)", "issue": "workflow_sent is set BEFORE the email is sent. If send_email fails (managed Resend returned 429 'email rate limit exceeded' several times in backend.err.log during testing), the reminder is lost for good and never retried."},
+      {"endpoint": "emails.render_custom", "issue": "URLs are stripped from the template BEFORE placeholders are substituted. Values the attendee controls ({ATTENDEE_NAME}) and {LOCATION} can still put URLs into workflow emails, which email clients may autolink. This goes against 'links stripped'."},
+      {"endpoint": "GET /api/public/bookings/{uid}", "issue": "For team bookings user.email is hidden (None), but the 'hosts' array still exposes every host's email. Privacy is handled inconsistently."},
+      {"endpoint": "POST /api/public/bookings (collective)", "issue": "The active_slot unique index only covers user_id=host_ids[0]. Other collective hosts are protected only by the availability check before insert, so a race is possible with a concurrent personal booking of a non-primary host."},
+      {"endpoint": "PATCH /api/event-types/{id} (team host_ids)", "issue": "host_ids=[] (all hosts toggled off) is treated as 'all members' by team_hosts(). The TeamHostsTab UI then shows every toggle back ON, so it is impossible to deselect all and the behaviour is confusing."},
+      {"endpoint": "POST /api/public/bookings (reschedule of a recurring occurrence)", "issue": "The new booking gets recurring_id=None, so the rescheduled occurrence drops out of the series."},
+      {"endpoint": "DELETE /api/teams/{id}", "issue": "Existing bookings keep team_id and book_path pointing to the deleted team. The Reschedule link then goes to a 404 page."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Bookings.jsx BookingRow (Recurring tab)", "issue": "The Recurring tab shows no Edit/Cancel actions because active = status==='upcoming'||'unconfirmed'. Hosts must go to Upcoming to cancel a series. Add 'recurring' to the active condition.", "selector": "[data-testid^=booking-menu-]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "EventTypeDetail > Booking Questions", "issues": ["Saving with an empty question label shows the raw pydantic toast 'String should have at least 1 character'. It should say e.g. 'Question label is required', or validate on the client.", "Dropdown options textarea keeps a trailing empty line as an empty option '' (the backend accepts it)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_new_features.py", "/app/backend/tests/test_caldiy_api.py", "/app/backend/tests/test_booking_race.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Bookings.jsx: show Edit/Cancel actions on the Recurring tab (include status==='recurring' in `active`)",
+    "run_workflows: mark workflow_sent only after a successful send, or roll back on failure, and retry on Resend 429",
+    "render_custom: strip URLs after placeholder substitution, or sanitize attendee-supplied values",
+    "Map pydantic 422 errors for booking_fields to friendly messages and drop empty dropdown options before saving",
+    "Optional: hide host emails in the public booking payload for team bookings; keep recurring_id when rescheduling an occurrence"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1438 lines. Split it into routers (teams, bookings, workflows, event_types).",
+    "Round robin picks the host with the fewest active bookings on that event type and breaks ties by order. Verified alternating A,B,A,B.",
+    "Cron returns 200 right away and does the work in a background task. Idempotency comes from x-webhook-id plus a conditional $addToSet. Verified: no duplicate after a re-run."
+  ],
+  "updated_files": ["/app/backend/tests/test_new_features.py"],
+  "success_rate": {"backend": "100% (43/43)", "frontend": "~95% (all requested flows pass; 1 medium UX gap on the Recurring tab)"},
+  "seed_data_creation": "Used TEST users t1hostb (test_t1hostb), t1memc (test_t1memc, newly onboarded, UTC 9-17 weekdays) and t1decl (Clerk user only). Temporary teams test-t1-* and test-ui-* were deleted. Every TEST_ booking I created was cancelled (0 active left). testhost's 15min/30min config was not modified; t1hostb's 15min workflows and 30min questions were reset to their original state.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && /root/.venv/bin/python -m pytest tests/ (pytest.ini runs -n 2 loadscope; use -n 0 for serial). test_new_features.py creates and deletes its own team, uses pymongo to move a booking's start_time/created_at for the before_1h cron check, and cancels its bookings in a module teardown. Clerk sign-in tickets are single-use: make a new one for each browser session. Slugify turns '_' into '-'. Google Calendar is untested end-to-end (no keys); only the disabled state (configured=false, connect 503, Apps hint) was verified."
+}

@@ -1,0 +1,44 @@
+{
+  "summary": "Ran end-to-end tests of the Cal.diy clone (React + FastAPI + MongoDB + Clerk). Backend: 30/30 pytest pass. They cover auth 401s, onboarding defaults, username checks, event-type CRUD and duplicate, schedule CRUD and default rules, date overrides on slots, minimum notice and buffers, booking, double-book 409, concurrent double-book (only 1 of 4 succeeded), requires-confirmation confirm and reject, host and attendee cancel, reschedule, webhooks CRUD and ping, and cross-user isolation. Frontend (Playwright, ticket sign-in): every requested flow worked. That includes the signed-out redirect to the Clerk sign-in page, 3-step onboarding, event types, availability, the public booking flow, bookings tabs, settings (profile, general, appearance, webhooks) and the Apps page. Found one UI bug (timezone search) and a few backend robustness and code-review issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "notify()/emails.send_email (all booking endpoints)", "issue": "The managed email API returns 429 'email rate limit exceeded' on bursts. Each booking sends 2+ emails at once via asyncio.gather. There is no retry or backoff, so the confirmation, cancellation and reschedule emails are silently dropped (seen in backend.err.log during the test runs)."},
+      {"endpoint": "POST /api/public/bookings", "issue": "The rate limiter is in-memory, per IP, 20 per hour. It counts every attempt, including 404/409 failures, and resets whenever the backend reloads. It can lock out real users behind a shared NAT. It also blocks automated testing: this run used up the limit for the test machine's IP, so new booking POSTs return 429 for about an hour unless the backend reloads."},
+      {"endpoint": "POST /api/public/bookings", "issue": "Double-booking prevention is check-then-insert with no DB-level guarantee such as a unique index or lock. The concurrency probe only created 1 of 4 bookings, but a race is still possible in theory."},
+      {"endpoint": "POST /api/webhooks", "issue": "subscriber_url accepts any https host, including internal or private addresses (e.g. https://localhost, https://169.254.x.x). This is an SSRF risk through ping and through booking webhook delivery."},
+      {"endpoint": "POST /api/bookings/{id}/confirm, reschedule", "issue": "Confirming does not re-check for conflicts. Reschedule does not stop rescheduling a booking that is already in the past."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TimezoneSelect (booking page, schedule, onboarding, settings)", "issue": "Typing 'New York' in the timezone search shows 'No timezone found.' even though the list labels are shown with spaces. Cause: CommandItem value is the raw IANA id with underscores ('America/New_York'). Fix: add keywords={[tz.replace(/_/g,' ')]} or use the spaced label as the value.", "selector": "[data-testid=booking-timezone-select-search]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Onboarding step 1", "issues": ["The username prefix shows the full long preview host. It wraps onto 2 lines and takes about 60% of the field width. Truncate it or shorten it to the domain only."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_caldiy_api.py", "/app/backend/tests/test_booking_race.py", "/app/backend/tests/conftest.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix TimezoneSelect search so it matches labels with spaces (cmdk keywords)",
+    "Add retry with backoff, or send the emails for one booking one after another, to handle the managed-email 429s",
+    "Consider a DB-level guard against double booking, e.g. a unique partial index on (user_id, start_time) for accepted/pending bookings, or an atomic reservation",
+    "Block private, loopback and link-local hosts for webhook subscriber URLs",
+    "Fill in /app/memory/test_credentials.md (it is empty). Document testhost (host+clerk_test@example.com) and the token/ticket helper",
+    "Optional: split server.py (889 lines) into routers; shorten the onboarding username prefix"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 889 lines (over 700). Split it into routers: event_types, schedules, slots, bookings, webhooks.",
+    "rate_limit() runs before validation and counts failed attempts. The in-memory dict also grows with every IP and is never pruned.",
+    "notify() uses asyncio.create_task without keeping a reference, so the task can be garbage-collected and its exceptions are lost.",
+    "Positive: user_id scoping is consistent on every private query, _id is excluded everywhere, and Pydantic validation is present for all inputs."
+  ],
+  "updated_files": ["/app/backend/tests/conftest.py", "/app/backend/tests/test_caldiy_api.py", "/app/backend/tests/test_booking_race.py"],
+  "success_rate": {"backend": "100% (30/30)", "frontend": "95% (all flows pass; timezone search bug)"},
+  "test_credentials": "/app/memory/test_credentials.md is EMPTY. Used host+clerk_test@example.com (testhost, read-only) plus temporary users t1hostb+clerk_test@example.com and t1onb+clerk_test@example.com, created through tests/clerk_token.py.",
+  "seed_data_creation": "Created the temporary hosts test_t1hostb and test_t1onb with their event types, schedules, bookings and webhooks. All were deleted afterwards by their user_id. The Clerk users remain; conftest re-onboards t1hostb automatically. testhost data and the other user 'neeraj' were not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend/tests && /root/.venv/bin/python -m pytest test_caldiy_api.py test_booking_race.py -p no:xdist -o addopts=''. The tests share class state, so run them serially. Note: the booking rate limit (20/hour per IP, in-memory) was used up at about 18:43 UTC. It resets on backend reload or after 1 hour. For UI sign-in, open /sign-in?__clerk_ticket=<ticket>; tickets are single-use."
+}

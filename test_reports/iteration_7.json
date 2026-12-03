@@ -1,0 +1,39 @@
+{
+  "summary": "Backend-only retest of the email outbox fixes. No real email was sent by this run. Everything I sent to deliver went to a mock, and every live booking used test addresses. Unit tests ran with emails.deliver mocked, against throwaway databases that were dropped afterwards. Results: (1) On a 429, the job goes back to 'pending' with attempts unchanged and rate_limited_count incremented. paused_until is set about 10s ahead and process_due stops after the first call. While paused there are no deliver calls. A second 429 in a row pauses for 20s, and repeated 429s cap at 300s. Retry-After (emails.last_retry_after=7) is respected. After the pause the oldest job (by created_at) is sent first, and the hit counter resets. (2) If deliver raises an error, the job goes back to pending with attempts=1, a future next_attempt_at and last_error set, and process_due does not raise. A 'sending' job claimed 3 min ago is reset and sent on the next process_due; a claim from 30s ago is left alone. (3) A permanent error sets status failed with attempts=1. A job at MAX_ATTEMPTS-1 is still pending, and the attempt that reaches MAX_ATTEMPTS fails, so attempts never exceed 40. Backoff steps are 5/10/20s, which confirms the updated attempts value (AFTER document) is used. (4) Live: a booking with a guest, plus a public cancel, created confirmed x2, confirmed_host, cancelled x2 and cancelled_host. All were 'skipped' with attempts 0 and provider_id null. A requires-confirmation booking created kinds 'requested' and 'request_host' (label fixed), both skipped. (5) Full regression over all of /app/backend/tests: 88/89 passed. The one failure is a new test I wrote that shows a regex bug, described below. The regression created 94 outbox docs and all 94 are 'skipped', so no provider calls were made. Outbox pending/sending count is now 0. Customer case, read only: the 2 docs are unchanged. 'confirmed' to vishal.t@emergent.sh was sent with provider_id 01a23d8a-1f8d-7719-815a-5d2e9d82c140, sent_at 2026-12-03T20:13:12Z. 'confirmed_host' to neeraj@emergent.sh was sent with provider_id 01a23d8a-232b-7e34-bfa4-e66e7cc977ab, sent_at 20:13:12Z. Each took 1 attempt.",
+  "customer_case_readonly": {
+    "NukEA17UQmjWKkUCE7AxbA": "Both docs sent with provider ids (listed above). Nothing was modified.",
+    "other_real_docs": "Booking 6GtcfYVJH2xwIUj97E2onw has 2 docs: 'confirmed' to neeraj@ (attempts 7, rate_limited_count 1) and 'confirmed_host' to vishal.t@ (attempts 7). Both were created at 20:33:08 and sent at 20:43:25-26Z, a 10 minute delay. The attempts were mostly used up before the fix.",
+    "delivery_test_doc": "The 'delivery_test' doc to neeraj@emergent.sh (481bce6a) is no longer pending. It was sent at 20:46:03Z with provider_id 01a23da8-35e2-7cab-a04e-7abb3ff9e5ee and rate_limited_count 4. This was before my run started at 20:48, and I did not touch it.",
+    "pending_count_now": 0,
+    "outbox_status_totals_after_run": {"sent": 32, "skipped": 182},
+    "latest_pause_log": "There are 11 'pausing queue for' lines in total. The latest are at 2026-12-03 20:43:33 (10s), 20:43:43 (20s), 20:44:03 (40s) and 20:44:43 (80s), with an earlier one at 20:40:48 (300s, from Retry-After). There are no new pause lines after 20:44:43, so the doubling and Retry-After behaviour is working live."
+  },
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "outbox.TEST_ADDRESS regex", "issue": "In `(@resend\\.dev|\\+clerk_test@|@example\\.(com|org|net)|\\.test)$` the `\\+clerk_test@` branch is anchored to the end of the string, so it can never match. host+clerk_test@example.com is only skipped because of the @example.com branch. 'someone+clerk_test@gmail.com' would be SENT for real. Fix: `re.compile(r\"(\\+clerk_test@|@resend\\.dev$|@example\\.(com|org|net)$|\\.test$)\", re.I)`. Test: test_email_outbox.py::test_clerk_test_on_other_domain_is_skipped."},
+      {"endpoint": "outbox ordering", "issue": "created_at has 1-second resolution (_iso drops fractions), so jobs created in the same second (for example confirmed and confirmed_host) tie on the sort and their order is undefined. Use millisecond ISO timestamps or add a secondary sort key."},
+      {"endpoint": "outbox.paused_until", "issue": "The pause exists only in memory. After a restart or hot reload, the worker sends straight away even if the provider asked it to wait. Optional: store it in the DB."},
+      {"endpoint": "emails.deliver / _assert_safe_email", "issue": "A ValueError from the G3 safety check inside deliver is now treated as retryable ('error'), so a content-policy violation is retried up to 40 times instead of failing straight away. (enqueue already runs the check first, so this rarely happens.)"},
+      {"endpoint": "emails.send_email", "issue": "Dead code, still present (as noted in iteration 6)."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_email_outbox.py", "/app/test_reports/pytest/pytest_iter7_outbox.xml", "/app/test_reports/pytest/pytest_iter7_regression.xml"],
+  "action_items": [
+    "Fix the TEST_ADDRESS regex so any '+clerk_test@' address is skipped, not only those on @example.* (see minor issue 1).",
+    "Optional: use millisecond created_at or a tiebreak sort key; store paused_until in the DB; treat G3 ValueError as permanent; remove emails.send_email."
+  ],
+  "critical_code_review_comments": [
+    "The \\+clerk_test@ alternative followed by $ is dead code (see above).",
+    "The queue-wide pause, attempts -1 on 429, stale recovery on each pass, the try/except around deliver and ReturnDocument.AFTER are all correct and covered by the tests.",
+    "Gcal 401 warnings for user_3MyVdRiJuDLGvQBUALlkQMQTkcU show up during regression runs. They appear to be test/fake tokens and are unrelated to email."
+  ],
+  "updated_files": ["/app/backend/tests/test_email_outbox.py (rewritten: mocked-deliver unit tests for skip/429 pause/Retry-After/cap/exception/stale/MAX_ATTEMPTS/backoff; live tests now expect 'skipped')"],
+  "success_rate": {"backend": "Outbox suite 23/24 and full regression 88/89. The only failure is the +clerk_test regex bug.", "frontend": "not tested (backend only)"},
+  "seed_data_creation": "Created TEST_OutboxSkip (cancelled during the test) and TEST_OutboxReq bookings on testhost, plus event type 'TEST Outbox Confirm'. The fixture cancels the bookings and deletes the event type. Unit tests used throwaway databases <DB_NAME>_t1_obx_<hex>, all dropped (verified none remain). No real addresses were used.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with -n 0 for serial runs. test_email_outbox.py unit tests call run_unit(), which mocks ob.emails.deliver and uses a throwaway DB. The REAL address used there is TEST_unit@unit-test.invalid, which only ever reaches the mock. Every test address is now 'skipped', so the regression suite makes no provider calls. Check with: email_outbox docs created after the run start should all have status 'skipped'.",
+  "rca of the issue": "The customer's emails were accepted by the provider (HTTP 202 with provider ids), so if they did not arrive the problem is downstream inbox placement (spam folder, or the sender domain's SPF/DKIM). It is not caused by the app. The rate limiting came from test suites sending hundreds of real emails. That is now prevented, because test addresses are skipped and 429 pauses the whole queue."
+}
